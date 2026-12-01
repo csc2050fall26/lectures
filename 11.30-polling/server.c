@@ -15,7 +15,7 @@ extern int errno;
 
 int main(int argc, char *argv[]) {
     struct addrinfo hints = {0}, *addr;
-    int fd, nfd;
+    int fd, nfds, i;
     struct pollfd clients[MAXCLIENTS + 1];
 
     /* NOTE: This program, the server, will already be running, passively
@@ -27,27 +27,24 @@ int main(int argc, char *argv[]) {
     hints.ai_flags = AI_PASSIVE;
     getaddrinfo(NULL, argv[1], &hints, &addr);
 
+    /* NOTE: For simplicity, we assume we will never need to handle more than
+     *       16 clients, which means we need an array of 17 descriptors: the
+     *       16 client sockets plus the 1 bound and listening socket. */
+
     fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
     bind(fd, addr->ai_addr, addr->ai_addrlen);
     listen(fd, MAXCLIENTS);
-
-    /* NOTE: For simplicity, we will handle at most 16 clients, which means we
-     *       need to poll an array of 17 descriptors: the 16 sockets connected
-     *       to clients plus the 1 bound socket for listening. */
-
     clients[0].fd = fd;
     fcntl(fd, F_SETFL, O_NONBLOCK);
     clients[0].events = POLLIN;
-    nfd = 1;
+    nfds = 1;
 
-    /* NOTE: If there are clients connected, "poll" will wait indefinitely for
-     *       one of them to provide input, otherwise, it will wait at most 30
-     *       seconds before breaking the loop. */
+    /* NOTE: Since "poll" doesn't know if one of the descriptors is more
+     *       important than the others, it just returns the number that are
+     *       ready for I/O; we have to search for which those are. */
 
-    while (poll(clients, nfd, nfd > 1 ? -1 : 30000) > 0) {
-        int i;
-
-        for (i = 0; i < nfd; i++) {
+    while (poll(clients, nfds, nfds > 1 ? -1 : 30000) > 0) {
+        for (i = 0; i < nfds; i++) {
             if (clients[i].revents & POLLIN) {
 
                 /* NOTE: If it's the original listening socket that has input,
@@ -55,10 +52,10 @@ int main(int argc, char *argv[]) {
                  *       socket to non-blocking and add it to the array. */
 
                 if (clients[i].fd == fd) {
-                    clients[nfd].fd = accept(fd, NULL, NULL);
-                    fcntl(clients[nfd].fd, F_SETFL, O_NONBLOCK);
-                    clients[nfd].events = POLLIN;
-                    nfd++;
+                    clients[nfds].fd = accept(fd, NULL, NULL);
+                    fcntl(clients[nfds].fd, F_SETFL, O_NONBLOCK);
+                    clients[nfds].events = POLLIN;
+                    nfds++;
                 }
 
                 /* NOTE: Else, a client has sent us data; with its socket set
@@ -76,8 +73,8 @@ int main(int argc, char *argv[]) {
 
                     if (n == 0 || errno != EAGAIN) {
                         close(clients[i].fd);
-                        clients[i] = clients[nfd - 1];
-                        nfd--;
+                        clients[i] = clients[nfds - 1];
+                        nfds--;
                     }
                 }
             }
