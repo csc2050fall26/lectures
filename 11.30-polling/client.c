@@ -26,7 +26,7 @@ int main(int argc, char *argv[]) {
 
     while (fgets(buf, sizeof(char) * SIZE, stdin) != NULL) {
         int i = 0, n = strlen(buf);
-        buf[n] = '\0';
+        buf[n - 1] = '\0';
 
         while (i < n) {
             i += write(fd, buf + i, n - i);
