@@ -27,9 +27,9 @@ int main(int argc, char *argv[]) {
     hints.ai_flags = AI_PASSIVE;
     getaddrinfo(NULL, argv[1], &hints, &addr);
 
-    /* NOTE: For simplicity, we assume we will never need to handle more than
-     *       16 clients, which means we need an array of 17 descriptors: the
-     *       16 client sockets plus the 1 bound and listening socket. */
+    /* NOTE: For simplicity, we assume we will never have more than 16 clients
+     *       at once, which means we need to handle up to 17 sockets: the 16
+     *       client sockets and the 1 bound and listening socket. */
 
     fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
     bind(fd, addr->ai_addr, addr->ai_addrlen);
@@ -39,28 +39,28 @@ int main(int argc, char *argv[]) {
     clients[0].events = POLLIN;
     nfds = 1;
 
-    /* NOTE: Since "poll" doesn't know if one of the descriptors is more
-     *       important than the others, it just returns the number that are
-     *       ready for I/O; we have to search for which those are. */
+    /* NOTE: Since "poll" doesn't know if one client is more important than the
+     *       others, it simply returns the number of clients that are ready for
+     *       I/O, and we have to search for which clients those are. */
 
-    while (poll(clients, nfds, nfds > 1 ? -1 : 30000) > 0) {
+    while (poll(clients, nfds, nfds > 1 ? -1 : 10000) > 0) {
         for (i = 0; i < nfds; i++) {
             if (clients[i].revents & POLLIN) {
 
-                /* NOTE: If it's the original listening socket that has input,
-                 *       we must accept a new connection: set the new client's
-                 *       socket to non-blocking and add it to the array. */
+                /* NOTE: If it's the listening socket that has input for us, we
+                 *       need to accept a new connection, make its socket
+                 *       non-blocking, and add it to the array. */
 
-                if (clients[i].fd == fd) {
+                if (i == 0) {
                     clients[nfds].fd = accept(fd, NULL, NULL);
                     fcntl(clients[nfds].fd, F_SETFL, O_NONBLOCK);
                     clients[nfds].events = POLLIN;
                     nfds++;
                 }
 
-                /* NOTE: Else, a client has sent us data; with its socket set
-                 *       non-blocking, we don't want to close a connection
-                 *       unless the client is actually out of data. */
+                /* NOTE: Else, a client has sent us input; with its socket set
+                 *       to non-blocking, we don't want to close those sockets
+                 *       unless the client has actually indicated EOF. */
 
                 else {
                     int n;
