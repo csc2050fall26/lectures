@@ -17,9 +17,9 @@ int intcmp(const void *a, const void *b) {
     return *((int *)a) - *((int *)b);
 }
 
-/* NOTE: Inside of this function, we know that the argument we passed will
- *       actually be a pointer to an Arg structure, so we can cast that pointer
- *       appropriately and extract its members. */
+/* NOTE: We the programmers then know that the pointer passed here is actually
+ *       a pointer to an Arg structure; we can cast that pointer and extract
+ *       the encapsulated information accordingly. */
 void *sort(void *ptr) {
     Arg *arg = (Arg *)ptr;
 
