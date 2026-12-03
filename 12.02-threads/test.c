@@ -6,7 +6,7 @@
 
 /* NOTE: Since "pthread_create" has to work with any function, all of those
  *       functions must have the same type signature: they must take a void
- *       pointer, which could point to a structure of multiple arguments. */
+ *       pointer, which could point to a structure of multiple arguments... */
 typedef struct Arg {
     int *arr;
     int n;
@@ -17,9 +17,9 @@ int intcmp(const void *a, const void *b) {
     return *((int *)a) - *((int *)b);
 }
 
-/* NOTE: We the programmers then know that the pointer passed here is actually
- *       a pointer to an Arg structure; we can cast that pointer and extract
- *       the encapsulated information accordingly. */
+/* NOTE: ...we the programmers then know that the argument is actually a
+ *       pointer to an Arg structure; we can cast that pointer and extract the
+ *       encapsulated information accordingly. */
 void *sort(void *ptr) {
     Arg *arg = (Arg *)ptr;
 
@@ -40,6 +40,10 @@ int main(void) {
     args[0].n = SIZE / 2;
     args[1].arr = arr + SIZE / 2;
     args[1].n = SIZE - SIZE / 2;
+
+    /* NOTE: This is data parallelism: we are splitting the overall dataset in
+     *       half and sorting each subset in parallel. Since these are two
+     *       subproblems of the same overall problem, threads are ideal. */
 
     pthread_create(&tids[0], NULL, sort, &args[0]);
     pthread_create(&tids[1], NULL, sort, &args[1]);
