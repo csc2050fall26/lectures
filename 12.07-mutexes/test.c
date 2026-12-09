@@ -16,8 +16,8 @@ typedef struct Arg {
 static int count = 0;
 
 /* NOTE: ...this creates a "race condition": two threads are "racing" to access
- *       the same global. Depending on the order in which they finish the race,
- *       the counter may only be incremented once. */
+ *       the same global. Depending on who wins the race, that global counter
+ *       may only appear to be incremented once. */
 static pthread_mutex_t lock;
 
 void *search(void *ptr) {
@@ -27,9 +27,9 @@ void *search(void *ptr) {
     for (i = 0; i < arg->n; i++) {
         if (arg->arr[i] == arg->x) {
 
-            /* NOTE: The body of this "if" statement is the "critical"
-             *       section: the fragment of code that only one thread can
-             *       be allowed to execute at a time. */
+            /* NOTE: The body of this "if" statement is the "critical section":
+             *       the fragment of code that only one thread can be allowed
+             *       to execute at any given point in time. */
 
             pthread_mutex_lock(&lock);
 
