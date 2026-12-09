@@ -10,15 +10,15 @@ typedef struct Arg {
     int n;
 } Arg;
 
-/* NOTE: Since threads share resources such as a data segment, in order to
- *       communicate our results back to "main", we can simply leave them in a
- *       global that all threads can access... */
-int count = 0;
+/* NOTE: Since threads share a memory segment, they all have access to the same
+ *       data segment; rather than piping results back to the main thread, we
+ *       can simply increment the same global counter... */
+static int count = 0;
 
-/* NOTE: ...this creates a "race condition", where two threads are "racing" to
- *       increment the same global. Depending on the order, it may only be
- *       incremented once; the count must be protected by a mutex lock. */
-pthread_mutex_t lock;
+/* NOTE: ...this creates a "race condition": two threads are "racing" to access
+ *       the same global. Depending on the order in which they finish the race,
+ *       the counter may only be incremented once. */
+static pthread_mutex_t lock;
 
 void *search(void *ptr) {
     Arg *arg = (Arg *)ptr;
@@ -33,15 +33,15 @@ void *search(void *ptr) {
 
             pthread_mutex_lock(&lock);
 
-            /* NOTE: By definition, only one thread may possess the lock at a
+            /* NOTE: By definition, only one thread may possess "lock" at a
              *       time, thus, only one may return from "pthread_mutex_lock"
              *       and execute the code below at a time. */
 
             count++;
 
-            /* NOTE: Note that only "lock" is mutually exclusive; threads must
-             *       cooperatively agree to acquire "lock" before mutating
-             *       "count" (which is just an ordinary integer). */
+            /* NOTE: Only "lock" itself is mutually exclusive; threads must
+             *       cooperatively agree to acquire "lock" before incrementing
+             *       "count", which is just an ordinary integer. */
 
             pthread_mutex_unlock(&lock);
         }
